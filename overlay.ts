@@ -1,11 +1,12 @@
 import type { ReaderSettings } from './types';
-import { formatSpeed } from './utils';
+import { formatClock, formatSpeed } from './utils';
 
 const FOCUS_LINE_ID = 'autoscroll-focus-line';
 const PROGRESS_BAR_ID = 'autoscroll-progress';
 const SPEED_TOAST_ID = 'autoscroll-speed-toast';
 const RESUME_MARKER_ID = 'autoscroll-resume-marker';
 const RESUME_TOAST_ID = 'autoscroll-resume-toast';
+const TIMER_CHIP_ID = 'autoscroll-timer-chip';
 
 /** Owns the two injected page overlays: the focus line and the progress bar. */
 export class ScrollOverlay {
@@ -43,6 +44,74 @@ export class ScrollOverlay {
       opacity: settings.isScrolling ? '1' : '0',
     });
     document.body?.appendChild(this.progressBar);
+  }
+
+  /** Small on-page timer pill: elapsed reading time, and the countdown limit when one is set. */
+  createTimerChip(): void {
+    document.getElementById(TIMER_CHIP_ID)?.remove();
+    const chip = document.createElement('div');
+    chip.id = TIMER_CHIP_ID;
+    Object.assign(chip.style, {
+      position: 'fixed',
+      top: '12px',
+      right: '12px',
+      padding: '4px 10px',
+      borderRadius: '999px',
+      background: 'rgba(17, 24, 39, 0.85)',
+      color: '#e5e7eb',
+      fontSize: '12px',
+      fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+      zIndex: '2147483646',
+      pointerEvents: 'none',
+      opacity: '0',
+      transition: 'opacity 0.2s',
+    });
+    document.body?.appendChild(chip);
+  }
+
+  /** Shows the elapsed time; with a limit the countdown target is appended. */
+  updateTimer(elapsedSeconds: number, limitSeconds: number): void {
+    const chip = document.getElementById(TIMER_CHIP_ID);
+    if (!chip) return;
+    chip.textContent = '⏱ ' + (limitSeconds > 0
+      ? `${formatClock(elapsedSeconds)} / ${formatClock(limitSeconds)}`
+      : formatClock(elapsedSeconds));
+    chip.style.opacity = '1';
+  }
+
+  hideTimer(): void {
+    const chip = document.getElementById(TIMER_CHIP_ID);
+    if (chip) chip.style.opacity = '0';
+  }
+
+  /** Toast shown when a reading-time limit runs out; visible until clicked. */
+  showLimitToast(): void {
+    document.getElementById(RESUME_TOAST_ID)?.remove();
+    document.getElementById(SPEED_TOAST_ID)?.remove();
+    const toast = document.createElement('div');
+    toast.id = SPEED_TOAST_ID;
+    toast.textContent = '⏱ Okuma süresi doldu — otomatik durduruldu';
+    Object.assign(toast.style, {
+      position: 'fixed',
+      bottom: '24px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      background: 'rgba(17, 24, 39, 0.94)',
+      color: '#e5e7eb',
+      padding: '8px 16px',
+      borderRadius: '8px',
+      fontSize: '13px',
+      fontFamily: 'system-ui, sans-serif',
+      zIndex: '2147483647',
+      pointerEvents: 'none',
+      transition: 'opacity 0.3s',
+      opacity: '1',
+    });
+    document.body?.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, 4000);
   }
 
   updateProgress(isScrolling: boolean): void {

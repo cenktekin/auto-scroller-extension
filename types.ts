@@ -70,11 +70,15 @@ export interface ReadingStatsResponse extends ReadingStats {
   sessionDuration: number;
   smartSpeedEnabled: boolean;
   recentDays?: DailyStatsEntry[];
+  /** Optional countdown the user set in the popup, in seconds. 0 = no limit. */
+  readingLimitSeconds?: number;
+  /** Live scrolling state, so the popup timer stops ticking when the page stops. */
+  isScrolling?: boolean;
 }
 
 export interface ChromeMessage {
-  type: 'TOGGLE_SCROLL' | 'UPDATE_SETTINGS' | 'GET_STATUS' | 'TOGGLE_SMART_SPEED' | 'GET_READING_STATS' | 'EXTRACT_ARTICLE';
-  payload?: Partial<ReaderSettings>;
+  type: 'TOGGLE_SCROLL' | 'UPDATE_SETTINGS' | 'GET_STATUS' | 'TOGGLE_SMART_SPEED' | 'GET_READING_STATS' | 'EXTRACT_ARTICLE' | 'SET_READING_LIMIT';
+  payload?: Partial<ReaderSettings> & { minutes?: number };
 }
 
 /** One saved reading position for a page, so a long article can be resumed the next day. */

@@ -7,7 +7,7 @@ import { Slider } from './components/Slider';
 import { ColorButton } from './components/ColorButton';
 import { ToggleButton } from './components/ToggleButton';
 import { RecentReading } from './components/RecentReading';
-import { isInjectableUrl, hostFromUrl, clampSpeed } from './utils';
+import { isInjectableUrl, hostFromUrl, clampSpeed, formatClock, clampReadingLimit } from './utils';
 import { SPEED_MAX, SPEED_MIN, SPEED_STEP } from './types';
 import { extractAndOpenReader } from './reader-launcher';
 
@@ -20,6 +20,7 @@ const App: React.FC = () => {
   const [isContentScriptActive, setIsContentScriptActive] = useState(false);
   const [isScrolling, setIsScrolling] = useState(false);
   const [smartSpeedEnabled, setSmartSpeedEnabled] = useState(false);
+  const [limitInput, setLimitInput] = useState('');
   const [readingStats, setReadingStats] = useState<ReadingStatsResponse>({
     totalSeconds: 0,
     totalWords: 0,
@@ -108,7 +109,36 @@ const App: React.FC = () => {
   const handleToggleScrolling = () => {
     sendMessageToContentScript({ type: 'TOGGLE_SCROLL' });
   };
-  
+
+  const readingLimitSeconds = readingStats.readingLimitSeconds ?? 0;
+
+  /** Live timer: while the popup is open and scrolling, refresh stats every second. */
+  useEffect(() => {
+    if (!isChromeApiAvailable || !isContentScriptActive) return;
+    const poll = () => {
+      chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+        const tabId = tabs[0]?.id;
+        if (!tabId) return;
+        chrome.tabs.sendMessage(tabId, { type: 'GET_READING_STATS' }, (response) => {
+          if (chrome.runtime.lastError || !response) return;
+          setReadingStats(response);
+          if (response.isScrolling !== undefined) setIsScrolling(response.isScrolling);
+        });
+      });
+    };
+    poll();
+    const interval = window.setInterval(poll, 1000);
+    return () => window.clearInterval(interval);
+  }, [isChromeApiAvailable, isContentScriptActive, isScrolling]);
+
+  /** Applies a reading-time limit (minutes) on the active page; 0 clears it. */
+  const applyReadingLimit = (minutes: number) => {
+    const clamped = clampReadingLimit(minutes);
+    setReadingStats((prev) => ({ ...prev, readingLimitSeconds: clamped * 60 }));
+    sendMessageToContentScript({ type: 'SET_READING_LIMIT', payload: { minutes: clamped } });
+    setLimitInput('');
+  };
+
   const handleOpenPdfViewer = () => {
     try {
       if (typeof chrome === 'undefined' || !chrome.runtime || !chrome.tabs) {
@@ -291,6 +321,65 @@ const App: React.FC = () => {
           {isScrolling ? 'Stop Scrolling' : 'Start Scrolling'}
         </button>
         <p className="text-xs text-center text-gray-400">Shortcut: Ctrl+Shift+S</p>
+
+        {isContentScriptActive && (
+          <div className="p-3 bg-gray-700/50 rounded-lg space-y-2">
+            <div className="flex items-center justify-between">
+              <h3 className="text-sm font-medium text-gray-300">Okuma Sayacı</h3>
+              {readingLimitSeconds > 0 && (
+                <button
+                  onClick={() => applyReadingLimit(0)}
+                  className="px-2 py-0.5 text-[11px] rounded bg-gray-600 text-gray-300 hover:bg-gray-500 transition-colors"
+                >
+                  Süreyi iptal et
+                </button>
+              )}
+            </div>
+            <div className="text-center font-mono text-2xl text-cyan-400" aria-live="off">
+              {formatClock(readingStats.sessionDuration)}
+              {readingLimitSeconds > 0 && (
+                <span className="text-gray-400 text-base"> / {formatClock(readingLimitSeconds)}</span>
+              )}
+            </div>
+            <div className="flex gap-1 items-center">
+              <input
+                type="number"
+                min={1}
+                max={600}
+                placeholder="dk"
+                value={limitInput}
+                onChange={(e) => setLimitInput(e.target.value)}
+                onKeyDown={(e) => { if (e.key === 'Enter') applyReadingLimit(Number(limitInput)); }}
+                className="w-16 px-2 py-1 text-xs bg-gray-600 border border-gray-500 rounded text-gray-100"
+              />
+              <button
+                onClick={() => applyReadingLimit(Number(limitInput))}
+                className="px-2 py-1 text-xs rounded bg-cyan-600 hover:bg-cyan-500 text-white transition-colors"
+              >
+                Süre ver
+              </button>
+              <div className="flex gap-1 ml-auto">
+                {[15, 30, 60].map((m) => (
+                  <button
+                    key={m}
+                    onClick={() => applyReadingLimit(m)}
+                    aria-pressed={readingLimitSeconds === m * 60}
+                    className={`px-2 py-1 text-xs rounded transition-colors ${
+                      readingLimitSeconds === m * 60
+                        ? 'bg-cyan-500 text-white'
+                        : 'bg-gray-600 text-gray-300 hover:bg-gray-500'
+                    }`}
+                  >
+                    {m} dk
+                  </button>
+                ))}
+              </div>
+            </div>
+            <p className="text-[11px] text-gray-400">
+              Süre dolunca otomatik durur. "1 saat okuma" için 60 dk ver, kalan süre sayfada da görünür.
+            </p>
+          </div>
+        )}
 
         <div className="flex items-center justify-between">
           <button

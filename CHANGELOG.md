@@ -6,6 +6,11 @@ versioning is [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+
+### Added
+- **Okuma sayacı**: popup'ta canlı geçen süre (saniye başı tazelenir) ve sayfa üstünde ⏱ rozeti
+- **Süre limiti**: 15/30/60 dk hızlı butonları veya serbest dakika girişi (maks. 600 dk); süre dolunca otomatik durur, sayfada bildirim gösterir
+
 ### Added
 - **Read along from the line you are looking at.** Pressing Oku (or `L`) starts at the
   sentence crossing the reading guide instead of the first word, so it works for all three

@@ -43,12 +43,19 @@ import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
         }
         return { smartSpeedEnabled: next };
       }
+      case 'SET_READING_LIMIT': {
+        const minutes = Number(message.payload?.minutes ?? 0);
+        scroller.setReadingLimit(minutes);
+        return { readingLimitSeconds: scroller.getReadingLimit };
+      }
       case 'GET_READING_STATS':
         return {
           ...stats.getTodayStats(),
           sessionDuration: stats.getSessionDuration(),
           smartSpeedEnabled: !!store.current.smartSpeedEnabled,
           recentDays: stats.getRecentDays(7),
+          readingLimitSeconds: scroller.getReadingLimit,
+          isScrolling: store.current.isScrolling,
         };
       default:
         console.warn('AutoScroll Reader: Unknown message type received:', message.type);
@@ -99,6 +106,7 @@ import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
       showUserError(ERROR_MESSAGES.DOM_MANIPULATION_FAILED);
     }
     overlay.createProgressBar(store.current);
+    overlay.createTimerChip();
 
     setupMessageListener();
     store.watch(() => scroller.isToggling, (next) => {

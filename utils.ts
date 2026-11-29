@@ -59,3 +59,21 @@ export function formatSpeechRate(value: number): string {
   // 1 -> "1", 1.5 -> "1.5", 1.05 -> "1.05"
   return String(Number(rate.toFixed(2)));
 }
+
+/** Formats seconds as a reading timer, e.g. 65 -> "01:05", 3750 -> "1:02:30". */
+export function formatClock(seconds: number): string {
+  if (!Number.isFinite(seconds) || seconds < 0) return '00:00';
+  const s = Math.floor(seconds);
+  const h = Math.floor(s / 3600);
+  const m = Math.floor((s % 3600) / 60);
+  const sec = s % 60;
+  const mm = String(m).padStart(2, '0');
+  const ss = String(sec).padStart(2, '0');
+  return h > 0 ? `${h}:${mm}:${ss}` : `${mm}:${ss}`;
+}
+
+/** Reading-limit guard: whole minutes, 0..600 (10 hours). 0 = no limit. */
+export function clampReadingLimit(minutes: number): number {
+  if (Number.isNaN(minutes) || minutes <= 0) return 0;
+  return Math.min(600, Math.round(minutes));
+}

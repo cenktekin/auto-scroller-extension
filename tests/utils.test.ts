@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isInjectableUrl, hostFromUrl, resolveSettings, clampSpeed, formatSpeed } from '../utils.ts';
+import { isInjectableUrl, hostFromUrl, resolveSettings, clampSpeed, formatSpeed, formatClock, clampReadingLimit } from '../utils.ts';
 import { DEFAULT_SETTINGS, SPEED_MAX, SPEED_MIN, type ReaderSettings } from '../types.ts';
 
 test('isInjectableUrl accepts http(s) pages', () => {
@@ -75,4 +75,29 @@ test('resolveSettings normalizes a legacy or out-of-range stored speed', () => {
   assert.equal(resolveSettings(base).scrollSpeed, 3);
   assert.equal(resolveSettings({ ...base, scrollSpeed: 7.34 }).scrollSpeed, 7.3);
   assert.equal(resolveSettings(base, { scrollSpeed: 99 }).scrollSpeed, SPEED_MAX);
+});
+
+test('formatClock renders mm:ss under an hour and h:mm:ss above', () => {
+  assert.equal(formatClock(0), '00:00');
+  assert.equal(formatClock(65), '01:05');
+  assert.equal(formatClock(3599), '59:59');
+  assert.equal(formatClock(3750), '1:02:30');
+  assert.equal(formatClock(7225), '2:00:25');
+});
+
+test('formatClock is safe on bad input and clamps negative values', () => {
+  assert.equal(formatClock(NaN), '00:00');
+  assert.equal(formatClock(-5), '00:00');
+  assert.equal(formatClock(59.9), '00:59');
+});
+
+test('clampReadingLimit bounds the popup input to whole minutes, 0..600', () => {
+  assert.equal(clampReadingLimit(0), 0);
+  assert.equal(clampReadingLimit(-3), 0);
+  assert.equal(clampReadingLimit(0.4), 0);
+  assert.equal(clampReadingLimit(30.6), 31);
+  assert.equal(clampReadingLimit(NaN), 0);
+  assert.equal(clampReadingLimit(Infinity), 600);
+  assert.equal(clampReadingLimit(99999), 600);
+  assert.equal(clampReadingLimit(60), 60);
 });

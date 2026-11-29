@@ -5,7 +5,7 @@ import type { ScrollOverlay } from './overlay';
 import type { PositionStore } from './position-store';
 import { TextDensityAnalyzer } from './density-analyzer';
 import { ReadingStatsTracker } from './reading-stats';
-import { clampSpeed } from './utils';
+import { clampReadingLimit, clampSpeed } from './utils';
 import { handleChromeError, showUserError, ERROR_MESSAGES } from './errors';
 
 /** Drives the requestAnimationFrame scroll loop and feeds reading stats. */
@@ -16,6 +16,10 @@ export class ScrollController {
   private lastTimestamp: number | null = null;
   private subpixelRemainder = 0;
   private toggling = false;
+  /** Optional reading countdown in seconds (0 = none); the scroll stops when it runs out. */
+  private readingLimitSeconds = 0;
+  /** Last whole second rendered in the timer chip, so the chip ticks once per second. */
+  private lastTimerSecond = -1;
   private readonly BASE_SPEED_PPS = 12;
   private readonly TOGGLE_TIMEOUT = 100;
   private readonly USER_PAUSE_RESUME_DELAY = 1500;
@@ -39,6 +43,36 @@ export class ScrollController {
 
   get isToggling(): boolean {
     return this.toggling;
+  }
+
+  get getReadingLimit(): number {
+    return this.readingLimitSeconds;
+  }
+
+  /** Sets (or clears, with 0) the reading countdown for this page session. */
+  setReadingLimit(minutes: number): void {
+    this.readingLimitSeconds = clampReadingLimit(minutes) * 60;
+    this.lastTimerSecond = -1;
+  }
+
+  /** Updates the on-page timer chip once per second; stops scrolling at the limit. */
+  private tickReadingTimer(): void {
+    const elapsed = this.stats.getSessionDuration();
+    const wholeSecond = Math.floor(elapsed);
+    if (wholeSecond !== this.lastTimerSecond) {
+      this.lastTimerSecond = wholeSecond;
+      this.overlay.updateTimer(elapsed, this.readingLimitSeconds);
+    }
+    if (this.readingLimitSeconds > 0 && elapsed >= this.readingLimitSeconds) {
+      this.stop();
+      this.store.setGlobalScrolling(false);
+      if (this.store.storageAvailable) {
+        this.store.persistGlobalSettings().catch((error) => {
+          handleChromeError('saving settings at reading limit', error);
+        });
+      }
+      this.overlay.showLimitToast();
+    }
   }
 
   private calculateSmartSpeed(): number {
@@ -87,6 +121,9 @@ export class ScrollController {
       this.savePosition();
     }
 
+    this.tickReadingTimer();
+    if (!this.isScrolling) return;
+
     const atBoundary = settings.scrollDirection === 'down'
       ? scroller.scrollTop >= maxScrollTop
       : scroller.scrollTop <= 0;
@@ -112,6 +149,8 @@ export class ScrollController {
     this.overlay.setVisibility(true);
     this.overlay.updateProgress(true);
     this.stats.startSession();
+    this.lastTimerSecond = -1;
+    this.overlay.updateTimer(0, this.readingLimitSeconds);
 
     this.lastTimestamp = null;
     this.subpixelRemainder = 0;
@@ -121,6 +160,7 @@ export class ScrollController {
   private stop(): void {
     this.store.current.isScrolling = false;
     this.overlay.setVisibility(false);
+    this.overlay.hideTimer();
 
     if (this.animationFrameId !== null) {
       cancelAnimationFrame(this.animationFrameId);

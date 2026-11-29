@@ -1,5 +1,7 @@
 
 
+import { extractAndOpenReader } from './reader-launcher';
+
 chrome.runtime.onInstalled.addListener(() => {
   console.log('AutoScroll Reader installed.');
 
@@ -45,27 +47,9 @@ chrome.commands.onCommand.addListener((command) => {
   }
   if (command === 'toggle-reading-mode') {
     chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
-      if (tabs.length > 0 && tabs[0].id) {
-        chrome.tabs.sendMessage(tabs[0].id, { type: 'TOGGLE_READING_MODE' }, (_response) => {
-          if (chrome.runtime.lastError) {
-            // Inject then retry
-            if (tabs[0].id) {
-              chrome.scripting.executeScript({
-                target: { tabId: tabs[0].id },
-                files: ['content.js']
-              }).then(() => {
-                if (tabs[0].id) {
-                  chrome.tabs.sendMessage(tabs[0].id, { type: 'TOGGLE_READING_MODE' }, () => {
-                    if (chrome.runtime.lastError) {
-                      console.warn('AutoScroll Reader: retry after injection failed:', chrome.runtime.lastError.message);
-                    }
-                  });
-                }
-              }).catch(err => console.error('Failed to inject script:', err));
-            }
-          }
-        });
-      }
+      const tab = tabs[0];
+      if (!tab?.id) return;
+      extractAndOpenReader(tab.id).catch((err) => console.warn('AutoScroll Reader: reader view failed:', err));
     });
   }
 });

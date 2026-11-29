@@ -34,6 +34,7 @@ export default defineConfig({
       input: {
         popup: resolve(__dirname, 'index.html'),
         pdfviewer: resolve(__dirname, 'pdf-viewer.html'),
+        reader: resolve(__dirname, 'reader.html'),
       },
       output: {
         entryFileNames: '[name].js',

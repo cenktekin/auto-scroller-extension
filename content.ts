@@ -3,8 +3,10 @@ import { SettingsStore } from './settings-store';
 import { ScrollOverlay } from './overlay';
 import { TextDensityAnalyzer } from './density-analyzer';
 import { ReadingStatsTracker } from './reading-stats';
-import { ReadingModeController } from './reading-mode';
 import { ScrollController } from './scroll-controller';
+import { PositionStore } from './position-store';
+import { PositionRestorer } from './position-restore';
+import { extractArticle } from './article-extractor';
 import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
 
 (() => {
@@ -12,8 +14,9 @@ import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
   const overlay = new ScrollOverlay();
   const density = new TextDensityAnalyzer();
   const stats = new ReadingStatsTracker(store.storageAvailable);
-  const readingMode = new ReadingModeController();
-  const scroller = new ScrollController(store, overlay, density, stats);
+  const positions = new PositionStore();
+  const restorer = new PositionRestorer((progress) => positions.targetFor(progress));
+  const scroller = new ScrollController(store, overlay, density, stats, positions);
 
   const handleMessage = (message: ChromeMessage): unknown => {
     switch (message.type) {
@@ -27,8 +30,11 @@ import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
         return { success: true };
       case 'GET_STATUS':
         return { isScrolling: store.current.isScrolling };
-      case 'TOGGLE_READING_MODE':
-        return { readingMode: readingMode.toggle() };
+      case 'EXTRACT_ARTICLE': {
+        const article = extractArticle();
+        if (!article) return { success: false, error: 'article-not-found' };
+        return { success: true, article };
+      }
       case 'TOGGLE_SMART_SPEED': {
         const next = !store.current.smartSpeedEnabled;
         scroller.updateSettings({ smartSpeedEnabled: next });
@@ -68,6 +74,23 @@ import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
     }
   };
 
+  const resumeFromSavedPosition = async (): Promise<void> => {
+    if (!positions.tracked) return;
+    const saved = await positions.load();
+    if (!saved) return;
+
+    overlay.showResumeMarker(saved.progress);
+    const landed = await restorer.restore(saved);
+    if (landed === null) return;
+
+    overlay.hideResumeMarker();
+    overlay.showResumeToast(saved.progress, () => {
+      const scrollerEl = document.scrollingElement || document.documentElement;
+      scrollerEl.scrollTop = 0;
+      void positions.saveNow();
+    });
+  };
+
   const init = async (): Promise<void> => {
     await store.load();
 
@@ -86,6 +109,10 @@ import { ERROR_MESSAGES, handleChromeError, showUserError } from './errors';
     scroller.setupUserScrollPause();
 
     await stats.load();
+
+    await resumeFromSavedPosition();
+    scroller.setupPositionTracking();
+    positions.watchExit();
 
     if (store.current.autoStartOnLoad) {
       scroller.autoStart();

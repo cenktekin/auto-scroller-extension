@@ -3,7 +3,8 @@
 import * as pdfjsLib from 'pdfjs-dist/build/pdf';
 import pdfjsWorkerUrl from 'pdfjs-dist/build/pdf.worker?url';
 import type { ReaderSettings } from './types';
-import { DEFAULT_SETTINGS } from './types';
+import { DEFAULT_SETTINGS, SPEED_STEP } from './types';
+import { clampSpeed, formatSpeed } from './utils';
 
 function getParam(name: string): string | null {
   const url = new URL(window.location.href);
@@ -70,7 +71,7 @@ function updateUi() {
   if (btn) btn.textContent = isScrolling ? 'Stop' : 'Start';
   if (status) {
     const storageOk = (typeof chrome !== 'undefined' && !!chrome.storage?.local);
-    status.textContent = `Auto-scroll is ${isScrolling ? 'ON' : 'OFF'} • (Space: toggle, +/-: speed) • storage: ${storageOk ? 'ok' : 'off'}`;
+    status.textContent = `Auto-scroll is ${isScrolling ? 'ON' : 'OFF'} • Speed: ${formatSpeed(settings.scrollSpeed)} • (Space: toggle, +/-: speed) • storage: ${storageOk ? 'ok' : 'off'}`;
   }
   if (focus) focus.style.visibility = isScrolling ? 'visible' : 'hidden';
   applyFocusLineStyle();
@@ -145,12 +146,11 @@ function applyFocusLineStyle() {
   } as Partial<CSSStyleDeclaration>);
 }
 
-function clampSpeed(v: number) { return Math.max(0, Math.min(10, v)); }
-
 function setSpeed(newSpeed: number) {
   const clamped = clampSpeed(newSpeed);
   if (settings.scrollSpeed === clamped) return;
   settings.scrollSpeed = clamped;
+  updateUi();
   persistSettings();
 }
 
@@ -162,6 +162,7 @@ async function loadSettings(): Promise<void> {
         try {
           if (result && result.readerSettings) {
             settings = { ...settings, ...(result.readerSettings as ReaderSettings) };
+            settings.scrollSpeed = clampSpeed(settings.scrollSpeed);
             isScrolling = !!settings.isScrolling; // sync initial
           }
         } catch (error) {
@@ -264,12 +265,12 @@ function setupStorageListener() {
     // Speed up/down with + and - (also support numpad)
     if (e.key === '+' || e.key === '=' || e.code === 'NumpadAdd') {
       e.preventDefault();
-      setSpeed((settings.scrollSpeed ?? 5) + 1);
+      setSpeed((settings.scrollSpeed ?? DEFAULT_SETTINGS.scrollSpeed) + SPEED_STEP);
       return;
     }
     if (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract') {
       e.preventDefault();
-      setSpeed((settings.scrollSpeed ?? 5) - 1);
+      setSpeed((settings.scrollSpeed ?? DEFAULT_SETTINGS.scrollSpeed) - SPEED_STEP);
       return;
     }
   }, { capture: true });

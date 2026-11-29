@@ -36,7 +36,7 @@
         "default": "Ctrl+Shift+R",
         "mac": "Command+Shift+R"
       },
-      "description": "Toggle Reading Mode (clean page for reading)"
+      "description": "Open Reader View for the current page"
     }
   },
   "icons": {

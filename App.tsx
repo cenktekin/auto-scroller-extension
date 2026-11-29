@@ -7,7 +7,9 @@ import { Slider } from './components/Slider';
 import { ColorButton } from './components/ColorButton';
 import { ToggleButton } from './components/ToggleButton';
 import { RecentReading } from './components/RecentReading';
-import { isInjectableUrl, hostFromUrl } from './utils';
+import { isInjectableUrl, hostFromUrl, clampSpeed } from './utils';
+import { SPEED_MAX, SPEED_MIN, SPEED_STEP } from './types';
+import { extractAndOpenReader } from './reader-launcher';
 
 const NEON_COLORS = ['#00ffff', '#39ff14', '#ff00ff', '#ff3366', '#fdda0d'];
 
@@ -119,6 +121,20 @@ const App: React.FC = () => {
       console.error('Failed to open PDF viewer:', err);
     }
   };
+
+  const handleOpenReaderView = () => {
+    if (!isChromeApiAvailable) {
+      console.warn('Chrome APIs not available to open reader view.');
+      return;
+    }
+    chrome.tabs.query({ active: true, currentWindow: true }, (tabs) => {
+      const tab = tabs[0];
+      if (!tab?.id) return;
+      extractAndOpenReader(tab.id, tab.url, tab.title).catch((err) => {
+        console.warn('AutoScroll Reader: could not open reader view:', err);
+      });
+    });
+  };
   
   const siteOverride = currentHost ? siteSettings[currentHost] : undefined;
   const perSiteEnabled = isPerSite(currentHost);
@@ -150,10 +166,11 @@ const App: React.FC = () => {
       <main className="space-y-4">
         <Slider
           label="Scroll Speed"
-          min={0}
-          max={10}
-          value={activeSettings.scrollSpeed}
-          onChange={(e) => handleSettingChange({ scrollSpeed: parseInt(e.target.value, 10) })}
+          min={SPEED_MIN}
+          max={SPEED_MAX}
+          step={SPEED_STEP}
+          value={clampSpeed(activeSettings.scrollSpeed)}
+          onChange={(e) => handleSettingChange({ scrollSpeed: clampSpeed(Number(e.target.value)) })}
         />
         
         <div className="flex items-center justify-between">
@@ -278,20 +295,20 @@ const App: React.FC = () => {
         <div className="flex items-center justify-between">
           <button
             onClick={handleOpenPdfViewer}
-            className="w-full py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
+            className="py-2 text-sm font-medium rounded-lg bg-indigo-600 hover:bg-indigo-500 text-white transition-colors"
             style={{ width: '48%' }}
           >
-            Open PDF Viewer
+            PDF Viewer
           </button>
           <button
-            onClick={() => sendMessageToContentScript({ type: 'TOGGLE_READING_MODE' })}
-            className="py-2 text-sm font-medium rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-100 transition-colors"
+            onClick={handleOpenReaderView}
+            className="py-2 text-sm font-medium rounded-lg bg-teal-600 hover:bg-teal-500 text-white transition-colors"
             style={{ width: '48%' }}
           >
-            Reading Mode
+            Reader View
           </button>
         </div>
-        <p className="text-[11px] text-center text-gray-400">Reading Mode shortcut: Ctrl+Shift+R</p>
+        <p className="text-[11px] text-center text-gray-400">Reader View shortcut: Ctrl+Shift+R</p>
 
         <div className="p-3 bg-gray-700/50 rounded-lg space-y-3">
           <div className="flex items-center justify-between">

@@ -1,8 +1,11 @@
 import type { ReaderSettings } from './types';
+import { SPEED_MAX, SPEED_STEP } from './types';
 import type { SettingsStore } from './settings-store';
 import type { ScrollOverlay } from './overlay';
+import type { PositionStore } from './position-store';
 import { TextDensityAnalyzer } from './density-analyzer';
 import { ReadingStatsTracker } from './reading-stats';
+import { clampSpeed } from './utils';
 import { handleChromeError, showUserError, ERROR_MESSAGES } from './errors';
 
 /** Drives the requestAnimationFrame scroll loop and feeds reading stats. */
@@ -22,7 +25,13 @@ export class ScrollController {
     private readonly overlay: ScrollOverlay,
     private readonly density: TextDensityAnalyzer,
     private readonly stats: ReadingStatsTracker,
+    private readonly positions?: PositionStore,
   ) {}
+
+  /** Persists where the reader is, so the article can be resumed later. */
+  private savePosition(): void {
+    this.positions?.saveSoon();
+  }
 
   get isScrolling(): boolean {
     return this.store.current.isScrolling;
@@ -39,13 +48,14 @@ export class ScrollController {
     }
 
     const wordsPerViewport = this.density.analyze();
+    const speed = settings.scrollSpeed;
 
-    if (wordsPerViewport < 50) return Math.max(1, settings.scrollSpeed - 2);
-    if (wordsPerViewport < 100) return Math.max(2, settings.scrollSpeed - 1);
-    if (wordsPerViewport > 500) return Math.min(10, settings.scrollSpeed + 2);
-    if (wordsPerViewport > 300) return Math.min(10, settings.scrollSpeed + 1);
+    if (wordsPerViewport < 50) return clampSpeed(Math.max(1, speed - 2));
+    if (wordsPerViewport < 100) return clampSpeed(Math.max(2, speed - 1));
+    if (wordsPerViewport > 500) return clampSpeed(Math.min(SPEED_MAX, speed + 2));
+    if (wordsPerViewport > 300) return clampSpeed(Math.min(SPEED_MAX, speed + 1));
 
-    return settings.scrollSpeed;
+    return speed;
   }
 
   private scrollStep = (timestamp: number): void => {
@@ -74,6 +84,7 @@ export class ScrollController {
       scroller.scrollTop = Math.max(0, Math.min(scroller.scrollTop + intDelta, maxScrollTop));
       this.overlay.updateProgress(this.isScrolling);
       this.stats.trackProgress(this.density.analyze());
+      this.savePosition();
     }
 
     const atBoundary = settings.scrollDirection === 'down'
@@ -117,6 +128,7 @@ export class ScrollController {
     }
 
     void this.stats.saveSession();
+    void this.positions?.saveNow();
 
     this.lastTimestamp = null;
     this.subpixelRemainder = 0;
@@ -192,7 +204,16 @@ export class ScrollController {
     window.addEventListener('wheel', () => {
       if (!this.isScrolling || this.isPausedByUser) return;
       this.pauseForUserScroll();
+      this.savePosition();
     }, { capture: true, passive: true });
+  }
+
+  /** Tracks manual reading too: the position must be saved even when auto-scroll is off. */
+  setupPositionTracking(): void {
+    if (!this.positions) return;
+    window.addEventListener('scroll', () => {
+      this.savePosition();
+    }, { passive: true });
   }
 
   /** `+` / `-` adjust the speed; the change is applied and persisted. */
@@ -209,8 +230,7 @@ export class ScrollController {
           const dec = (e.key === '-' || e.key === '_' || e.code === 'NumpadSubtract');
           if (!inc && !dec) return;
           e.preventDefault();
-          const clamp = (v: number) => Math.max(0, Math.min(10, v));
-          const next = clamp(this.store.current.scrollSpeed + (inc ? 1 : -1));
+          const next = clampSpeed(this.store.current.scrollSpeed + (inc ? SPEED_STEP : -SPEED_STEP));
           if (next === this.store.current.scrollSpeed) return;
           this.store.patchLocal({ scrollSpeed: next });
           this.overlay.showSpeedToast(next);

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { isInjectableUrl, hostFromUrl, resolveSettings } from '../utils.ts';
-import { DEFAULT_SETTINGS, type ReaderSettings } from '../types.ts';
+import { isInjectableUrl, hostFromUrl, resolveSettings, clampSpeed, formatSpeed } from '../utils.ts';
+import { DEFAULT_SETTINGS, SPEED_MAX, SPEED_MIN, type ReaderSettings } from '../types.ts';
 
 test('isInjectableUrl accepts http(s) pages', () => {
   assert.equal(isInjectableUrl('https://tr.wikipedia.org/wiki/Okuma'), true);
@@ -47,4 +47,32 @@ test('resolveSettings always returns a new object', () => {
   const copy = resolveSettings(base);
   assert.notEqual(copy, base);
   assert.deepEqual(copy, base);
+});
+
+test('clampSpeed snaps to one decimal and stays in range', () => {
+  assert.equal(clampSpeed(5.05), 5.1);
+  assert.equal(clampSpeed(5.049), 5);
+  assert.equal(clampSpeed(-3), SPEED_MIN);
+  assert.equal(clampSpeed(12), SPEED_MAX);
+  assert.equal(clampSpeed(NaN), DEFAULT_SETTINGS.scrollSpeed);
+  assert.equal(clampSpeed(Infinity), DEFAULT_SETTINGS.scrollSpeed);
+});
+
+test('clampSpeed survives repeated 0.1 stepping', () => {
+  let speed = 0;
+  for (let i = 0; i < 10; i++) speed = clampSpeed(speed + 0.1);
+  assert.equal(speed, 1);
+});
+
+test('formatSpeed keeps decimals only when needed', () => {
+  assert.equal(formatSpeed(5), '5');
+  assert.equal(formatSpeed(5.1), '5.1');
+  assert.equal(formatSpeed(5.04), '5');
+});
+
+test('resolveSettings normalizes a legacy or out-of-range stored speed', () => {
+  const base: ReaderSettings = { ...DEFAULT_SETTINGS, scrollSpeed: 3 };
+  assert.equal(resolveSettings(base).scrollSpeed, 3);
+  assert.equal(resolveSettings({ ...base, scrollSpeed: 7.34 }).scrollSpeed, 7.3);
+  assert.equal(resolveSettings(base, { scrollSpeed: 99 }).scrollSpeed, SPEED_MAX);
 });

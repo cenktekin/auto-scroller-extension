@@ -1,8 +1,11 @@
 import type { ReaderSettings } from './types';
+import { formatSpeed } from './utils';
 
 const FOCUS_LINE_ID = 'autoscroll-focus-line';
 const PROGRESS_BAR_ID = 'autoscroll-progress';
 const SPEED_TOAST_ID = 'autoscroll-speed-toast';
+const RESUME_MARKER_ID = 'autoscroll-resume-marker';
+const RESUME_TOAST_ID = 'autoscroll-resume-toast';
 
 /** Owns the two injected page overlays: the focus line and the progress bar. */
 export class ScrollOverlay {
@@ -51,6 +54,86 @@ export class ScrollOverlay {
     this.progressBar.style.opacity = isScrolling ? '1' : '0';
   }
 
+  /** Marks the saved reading position on the progress bar, visible before scrolling starts. */
+  showResumeMarker(progress: number): void {
+    document.getElementById(RESUME_MARKER_ID)?.remove();
+    const pct = Math.min(100, Math.max(0, progress * 100));
+    if (pct <= 0) return;
+    const marker = document.createElement('div');
+    marker.id = RESUME_MARKER_ID;
+    Object.assign(marker.style, {
+      position: 'fixed',
+      top: '0',
+      left: `${pct}%`,
+      width: '2px',
+      height: '48px',
+      background: '#39ff14',
+      boxShadow: '0 0 6px #39ff14',
+      zIndex: '2147483646',
+      pointerEvents: 'none',
+      transition: 'opacity 0.2s',
+      opacity: '1',
+    });
+    document.body?.appendChild(marker);
+  }
+
+  hideResumeMarker(): void {
+    document.getElementById(RESUME_MARKER_ID)?.remove();
+  }
+
+  /** Toast that resumes a saved position; clickable, unlike the speed toast. */
+  showResumeToast(progress: number, onRestart: () => void): void {
+    document.getElementById(RESUME_TOAST_ID)?.remove();
+    const toast = document.createElement('div');
+    toast.id = RESUME_TOAST_ID;
+    Object.assign(toast.style, {
+      position: 'fixed',
+      bottom: '24px',
+      left: '50%',
+      transform: 'translateX(-50%)',
+      background: 'rgba(17, 24, 39, 0.94)',
+      color: '#e5e7eb',
+      padding: '8px 14px',
+      borderRadius: '8px',
+      fontSize: '13px',
+      fontFamily: 'system-ui, sans-serif',
+      zIndex: '2147483647',
+      pointerEvents: 'auto',
+      display: 'flex',
+      alignItems: 'center',
+      gap: '12px',
+      boxShadow: '0 6px 18px rgba(0,0,0,0.4)',
+    });
+
+    const label = document.createElement('span');
+    label.textContent = `Kaldığın yerden devam: %${Math.round(progress * 100)}`;
+
+    const restart = document.createElement('button');
+    restart.textContent = 'Başa dön';
+    Object.assign(restart.style, {
+      background: 'transparent',
+      border: '1px solid #4b5563',
+      color: '#39ff14',
+      borderRadius: '6px',
+      padding: '2px 8px',
+      fontSize: '12px',
+      cursor: 'pointer',
+      fontFamily: 'inherit',
+    });
+    restart.addEventListener('click', () => {
+      toast.remove();
+      onRestart();
+    });
+
+    toast.append(label, restart);
+    document.body?.appendChild(toast);
+
+    setTimeout(() => {
+      toast.style.opacity = '0';
+      setTimeout(() => toast.remove(), 300);
+    }, 2500);
+  }
+
   applyFocusLineStyle(settings: ReaderSettings): void {
     if (!this.focusLine) return;
     const color = settings.lineColor;
@@ -82,7 +165,7 @@ export class ScrollOverlay {
     if (existing) existing.remove();
     const toast = document.createElement('div');
     toast.id = SPEED_TOAST_ID;
-    toast.textContent = `Speed: ${speed}`;
+    toast.textContent = `Speed: ${formatSpeed(speed)}`;
     Object.assign(toast.style, {
       position: 'fixed',
       bottom: '24px',

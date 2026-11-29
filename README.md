@@ -9,9 +9,18 @@ AutoScroll Reader adds smooth auto-scrolling with a subtle focus line for comfor
 - Smooth, time-based auto-scroll with sub-pixel accumulation (works at very low speeds)
 - Scroll direction: up or down
 - Auto-pause: temporarily pauses when you manually scroll, resumes after 1.5s
+- **Reader View**: extracts the article and opens it on a clean page of our own — 42em
+  column, larger serif type, 7:1 contrast, images kept at their natural size (`Ctrl+Shift+R`).
+  If a page cannot be extracted, it says so and leaves the page untouched.
+- **Read aloud**: in Reader View, `L` (or the 🔊 button) narrates the article sentence by
+  sentence with the spoken sentence and word highlighted; `K` pauses and `[`/`]` (or the
+  `1×` button) sets the pace — independent of the scroll speed. Uses the browser's own
+  voices, so the list depends on what is installed in the OS.
+- **Resume where you left off**: the reading position of a long article is restored the next
+  time you open it (throttled saves, a green marker on the progress bar, "Başa dön" to reset)
 - Customizable focus line: color, opacity, thickness, position (10%–90%)
 - Scroll progress bar at the top of the page
-- Speed feedback toast on +/- hotkey
+- Speed feedback toast on +/- hotkey (0.1 increments)
 - Smart Speed: adapts the scroll speed to the text density of the page
 - Per-site settings: override speed, focus line and auto-start for one site only
 - Auto-start on load, for the sites where you enable it

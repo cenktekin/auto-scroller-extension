@@ -6,6 +6,18 @@ import { DEFAULT_SETTINGS } from '../types';
 const SYNC_KEY = 'readerSettings_sync';
 const SYNC_ENABLED_KEY = 'syncEnabled';
 
+/** chrome.storage.sync allows ~120 writes/min; a slider drag alone can exceed that. */
+const SYNC_DEBOUNCE_MS = 2000;
+
+let pendingSync: ReaderSettings | null = null;
+let syncTimer: number | null = null;
+let lastSyncedJson = '';
+
+/** Runtime-only state must never travel to the cloud. */
+function syncPayload(settings: ReaderSettings): ReaderSettings {
+  return { ...settings, isScrolling: false };
+}
+
 async function isSyncEnabled(): Promise<boolean> {
   return new Promise((resolve) => {
     if (!(typeof chrome !== 'undefined' && chrome.storage && chrome.storage.local)) {
@@ -17,17 +29,40 @@ async function isSyncEnabled(): Promise<boolean> {
   });
 }
 
-async function syncToCloud(settings: ReaderSettings): Promise<void> {
+async function flushSync(): Promise<void> {
+  if (syncTimer !== null) {
+    clearTimeout(syncTimer);
+    syncTimer = null;
+  }
+  const next = pendingSync;
+  pendingSync = null;
+  if (!next) return;
+
+  const payload = syncPayload(next);
+  const json = JSON.stringify(payload);
+  if (json === lastSyncedJson) return;
+
   const enabled = await isSyncEnabled();
   if (!enabled || !(typeof chrome !== 'undefined' && chrome.storage && chrome.storage.sync)) {
     return;
   }
-  
+
   try {
-    await chrome.storage.sync.set({ [SYNC_KEY]: settings });
+    await chrome.storage.sync.set({ [SYNC_KEY]: payload });
+    lastSyncedJson = json;
   } catch (error) {
     console.warn('AutoScroll Reader: Sync failed:', error);
   }
+}
+
+/** Coalesces bursts of setting changes into one cloud write. */
+export function queueSync(settings: ReaderSettings): void {
+  pendingSync = settings;
+  if (syncTimer !== null) return;
+  syncTimer = window.setTimeout(() => {
+    syncTimer = null;
+    void flushSync();
+  }, SYNC_DEBOUNCE_MS);
 }
 
 async function syncFromCloud(): Promise<ReaderSettings | null> {
@@ -119,7 +154,7 @@ export function useChromeStorage<T,>(
           });
           
           if (key === 'readerSettings') {
-            syncToCloud(valueToStore as ReaderSettings);
+            queueSync(valueToStore as ReaderSettings);
           }
         } else {
           console.warn('chrome.storage.local is not available. State will not be persisted.');
@@ -139,6 +174,18 @@ export const useReaderSettings = () => {
     const updateSettings = useCallback((newSettings: Partial<ReaderSettings>) => {
         setSettings(prevSettings => ({ ...prevSettings, ...newSettings }));
     }, [setSettings]);
-    
+
+    useEffect(() => {
+        // The popup closes on blur; make sure a debounced write is not lost.
+        const flush = () => { void flushSync(); };
+        window.addEventListener('pagehide', flush);
+        window.addEventListener('blur', flush);
+        return () => {
+            window.removeEventListener('pagehide', flush);
+            window.removeEventListener('blur', flush);
+            flush();
+        };
+    }, []);
+
     return [settings, updateSettings] as const;
 };

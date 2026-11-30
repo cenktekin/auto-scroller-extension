@@ -266,6 +266,14 @@ body {
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
+.grid-cols-4 {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.p-1 {
+  padding: 0.25rem;
+}
+
 .hidden {
   display: none;
 }
@@ -455,4 +463,182 @@ body {
 
 .animate-pulse {
   animation: pulse 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+/* ── Popup shell & tab navigation ─────────────────────────────────────────
+   The popup is a fixed-height column: header and Start/Stop footer never
+   scroll, only the active tab panel does (and only when it has to). */
+.popup-shell {
+  width: 18rem;
+  max-height: 580px;
+  display: flex;
+  flex-direction: column;
+  background-color: #1f2937;
+  color: #f3f4f6;
+}
+
+.popup-header {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem;
+  border-bottom: 1px solid #374151;
+}
+
+.popup-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.popup-footer {
+  flex: 0 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.5rem 0.75rem 0.75rem;
+  border-top: 1px solid #374151;
+}
+
+.tab-panel {
+  padding: 0.75rem;
+}
+
+.tab-bar {
+  flex: 0 0 auto;
+  display: flex;
+  gap: 0.25rem;
+  padding: 0.5rem 0.75rem 0;
+  border-bottom: 1px solid #374151;
+}
+
+.tab-button {
+  flex: 1 1 0%;
+  padding: 0.375rem 0;
+  font: inherit;
+  font-size: 12px;
+  font-weight: 500;
+  color: #9ca3af;
+  background: none;
+  border: none;
+  border-bottom: 2px solid transparent;
+  cursor: pointer;
+  transition: color 150ms, border-color 150ms;
+}
+
+.tab-button:hover {
+  color: #f3f4f6;
+}
+
+.tab-button[aria-selected="true"] {
+  color: #22d3ee;
+  border-bottom-color: #22d3ee;
+}
+
+.tab-button:focus-visible {
+  outline: 2px solid #22d3ee;
+  outline-offset: -2px;
+  border-radius: 0.25rem;
+}
+
+/* Utilities referenced by the popup that were missing from this file.
+   Without them the reading counter, the minute input and the 7-day bars
+   silently rendered unstyled. */
+.space-y-1\.5 > :not([hidden]) ~ :not([hidden]) {
+  margin-top: 0.375rem;
+}
+
+.w-12 {
+  width: 3rem;
+}
+
+.w-16 {
+  width: 4rem;
+}
+
+.w-20 {
+  width: 5rem;
+}
+
+.h-1\.5 {
+  height: 0.375rem;
+}
+
+.h-full {
+  height: 100%;
+}
+
+.shrink-0 {
+  flex-shrink: 0;
+}
+
+.overflow-hidden {
+  overflow: hidden;
+}
+
+.bg-gray-600\/60 {
+  background-color: rgba(75, 85, 99, 0.6);
+}
+
+.bg-cyan-600 {
+  background-color: #0891b2;
+}
+
+.bg-teal-600 {
+  background-color: #0d9488;
+}
+
+.hover\:bg-cyan-500:hover {
+  background-color: #06b6d4;
+}
+
+.hover\:bg-teal-500:hover {
+  background-color: #14b8a6;
+}
+
+.hover\:text-white:hover {
+  color: #ffffff;
+}
+
+.text-right {
+  text-align: right;
+}
+
+.text-base {
+  font-size: 1rem;
+}
+
+.text-2xl {
+  font-size: 1.5rem;
+}
+
+.text-gray-500 {
+  color: #6b7280;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+.py-0\.5 {
+  padding-top: 0.125rem;
+  padding-bottom: 0.125rem;
+}
+
+.ml-auto {
+  margin-left: auto;
+}
+
+.border {
+  border-width: 1px;
+  border-style: solid;
+}
+
+.border-gray-500 {
+  border-color: #6b7280;
+}
+
+.cursor-not-allowed {
+  cursor: not-allowed;
 }

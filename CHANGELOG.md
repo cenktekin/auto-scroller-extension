@@ -6,6 +6,17 @@ versioning is [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+- **Popup is now tabbed.** The 288px popup stacked ten control blocks into ~920px, so every
+  open meant scrolling past the controls you wanted (and past Start/Stop). It is now four
+  tabs — Scroll, Line, Reader, Stats — with the header and the Start/Stop button pinned
+  outside the scroll area. Each tab fits under 540px at 288px wide, so the popup never
+  scrolls; the 7-day history collapsed behind a `<summary>` so Stats stays short too.
+  Tabs are a real `tablist`: one Tab stop, arrow/Home/End navigation, `aria-selected`.
+- Missing utility classes from the hand-written CSS subset (`.text-2xl`, `.w-16`, `.border`,
+  `.bg-teal-600`, `.grid-cols-4`, …) were added — the reading counter, the minute input, the
+  Reader View button and the 7-day bars previously rendered unstyled.
+
 
 ### Added
 - **Okuma sayacı**: popup'ta canlı geçen süre (saniye başı tazelenir) ve sayfa üstünde ⏱ rozeti

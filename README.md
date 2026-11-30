@@ -24,7 +24,10 @@ AutoScroll Reader adds smooth auto-scrolling with a subtle focus line for comfor
 - Smart Speed: adapts the scroll speed to the text density of the page
 - Per-site settings: override speed, focus line and auto-start for one site only
 - Auto-start on load, for the sites where you enable it
-- Reading stats: today's time, words and sessions, plus a last-7-days history in the popup
+- **Tabbed popup**: Scroll / Line / Reader / Stats — every control is one click away and
+  Start/Stop stays pinned at the bottom, so the popup itself never scrolls
+- Reading stats: today's time, words and sessions, plus a collapsible last-7-days history in
+  the popup
 - Reading Mode: cleans up page layout for distraction-free reading
 - Internal PDF Viewer powered by `pdfjs-dist`
 - Settings persist via Chrome storage and sync across signed-in Chrome profiles
@@ -56,6 +59,20 @@ AutoScroll Reader adds smooth auto-scrolling with a subtle focus line for comfor
 </video>
 
 </div>
+
+## Popup
+
+Four tabs (Scroll / Line / Reader / Stats) keep the 288px popup inside Chrome's 600px limit:
+nothing outside the active tab scrolls, and Start/Stop sits pinned at the bottom of every tab.
+The 7-day history collapses behind a summary so the Stats tab stays short.
+
+| Scroll | Line |
+|---|---|
+| <img src="./docs/popup/scroll.png" alt="Scroll tab: speed and direction" width="288" /> | <img src="./docs/popup/line.png" alt="Line tab: focus line thickness, opacity, position, colour" width="288" /> |
+
+| Reader | Stats |
+|---|---|
+| <img src="./docs/popup/reader.png" alt="Reader tab: reading counter, PDF and Reader buttons, Smart Speed" width="288" /> | <img src="./docs/popup/stats.png" alt="Stats tab: site settings, today's reading, collapsed 7-day history" width="288" /> |
 
 ## Keyboard Shortcuts
 

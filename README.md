@@ -131,7 +131,8 @@ npm run build       # typecheck + vite build into dist/
 
 - `storage` – persist settings
 - `activeTab`, `scripting` – content script messaging/injection
-- `contextMenus` – "Open with AutoScroll PDF Viewer" menu item
+- `contextMenus` – "Open with AutoScroll PDF Viewer", "Open in Reader View" and
+  "Open in Reader View and read aloud" menu items
 - Host access to all sites – the reader has to work on any article page you open
 
 ## Known Limitations

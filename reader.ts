@@ -1,8 +1,9 @@
 import type { ArticleBlock, ExtractedArticle, ReaderSettings } from './types';
-import { ARTICLE_KEY, DEFAULT_SETTINGS, POSITIONS_KEY, SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN, SPEECH_RATE_STEP, SPEED_MAX, SPEED_STEP } from './types';
+import { ARTICLE_KEY, AUTOSTART_KEY, DEFAULT_SETTINGS, POSITIONS_KEY, SPEECH_RATE_DEFAULT, SPEECH_RATE_MAX, SPEECH_RATE_MIN, SPEECH_RATE_STEP, SPEED_MAX, SPEED_STEP } from './types';
 import { clampSpeechRate, clampSpeed, formatSpeed, formatSpeechRate } from './utils';
 import { normalizeUrl, progressFor, scrollTopFor, shouldRestore } from './positions';
 import { ReaderSpeech } from './reader-speech';
+import { SpeechPlayer } from './speech-player';
 
 const BASE_SPEED_PPS = 12;
 const SAVE_DEBOUNCE_MS = 1200;
@@ -270,6 +271,28 @@ function persistSettings(): void {
   chrome.storage?.local?.set?.({ readerSettings: { ...settings, isScrolling: false } });
 }
 
+/** Set by `setupSpeechControls` so a launch intent can refresh the Oku button too. */
+let refreshSpeechControls: (() => void) | null = null;
+
+/** Starts read-aloud from the sentence the reading guide is crossing. */
+function startSpeakingFromGuide(voiceName?: string): void {
+  speech?.start(voiceName || settings.voiceName || undefined, speechStartIndex(speech));
+}
+
+/**
+ * Chrome blocks `speechSynthesis.speak()` in a tab without user activation
+ * (autoplay policy). A context-menu launch can land in that state, so instead of
+ * staying silent the Reader says what to press.
+ */
+function showSpeechBlockedHint(): void {
+  if (document.getElementById('speech-hint')) return;
+  const hint = document.createElement('div');
+  hint.id = 'speech-hint';
+  hint.textContent = 'Tarayıcı sesli okumayı kendiliğinden başlatmadı — 🔊 Oku veya L ile başlat.';
+  document.body.append(hint);
+  setTimeout(() => hint.remove(), 12000);
+}
+
 /** Wire the read-aloud buttons, voice picker and L/K shortcuts. */
 function setupSpeechControls(): void {
   const speakBtn = el<HTMLButtonElement>('speak');
@@ -296,6 +319,7 @@ function setupSpeechControls(): void {
     const rateSelect = el<HTMLSelectElement>('speak-rate');
     if (rateSelect) ensureRateOption(rateSelect, clampSpeechRate(settings.speechRate ?? SPEECH_RATE_DEFAULT));
   };
+  refreshSpeechControls = refresh;
 
   /** Pace presets: fast enough to reach 2.5x without thirty clicks. */
   function buildRateOptions(): void {
@@ -359,7 +383,7 @@ function setupSpeechControls(): void {
   });
 
   const speak = (): void => {
-    speech?.start(voiceSelect?.value || settings.voiceName || undefined, speechStartIndex(speech));
+    startSpeakingFromGuide(voiceSelect?.value);
   };
 
   speakBtn?.addEventListener('click', () => {
@@ -633,8 +657,17 @@ function wireToolbar(): void {
   });
 }
 
+/** Reads and clears the launch intent so it applies to exactly one opening. */
+async function consumeAutostart(): Promise<string | null> {
+  const raw = await chrome.storage?.local?.get?.(AUTOSTART_KEY);
+  const intent = (raw?.[AUTOSTART_KEY] as string | undefined) ?? null;
+  if (intent) await chrome.storage?.local?.remove?.(AUTOSTART_KEY);
+  return intent;
+}
+
 (async () => {
   await loadSettings();
+  const intent = await consumeAutostart();
   const loaded = await loadArticle();
   wireToolbar();
   watchSettings();
@@ -645,4 +678,22 @@ function wireToolbar(): void {
   if (!restored && loaded) scrollToAnchor(loaded.anchor);
   updateProgress();
   if (loaded) savePositionSoon();
+  // "Open in Reader View and read aloud" must speak from the line now under the guide.
+  // The voice catalogue is empty on the first read, so wait for it: otherwise the
+  // utterance falls back to the OS default instead of the Turkish voice.
+  if (loaded && intent === 'speak') {
+    void SpeechPlayer.waitForVoices().then(() => {
+      startSpeakingFromGuide();
+      refreshSpeechControls?.();
+      // The intent promised talking: if the browser stayed silent, say how to start it.
+      setTimeout(() => {
+        const synth = window.speechSynthesis;
+        if (!synth || (!synth.speaking && !synth.pending)) {
+          // Nothing is talking, so the Oku button must not claim otherwise.
+          if (!speech?.isSpeaking) refreshSpeechControls?.();
+          showSpeechBlockedHint();
+        }
+      }, 1200);
+    });
+  }
 })();

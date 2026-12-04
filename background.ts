@@ -12,6 +12,16 @@ chrome.runtime.onInstalled.addListener(() => {
       title: 'Open with AutoScroll PDF Viewer',
       contexts: ['page', 'frame', 'link']
     });
+    chrome.contextMenus.create({
+      id: 'open-reader-view',
+      title: 'Open in Reader View',
+      contexts: ['page', 'frame']
+    });
+    chrome.contextMenus.create({
+      id: 'open-reader-view-speak',
+      title: 'Open in Reader View and read aloud',
+      contexts: ['page', 'frame']
+    });
   });
 });
 
@@ -56,6 +66,13 @@ chrome.commands.onCommand.addListener((command) => {
 
 // Handle context menu clicks
 chrome.contextMenus.onClicked.addListener((info, tab) => {
+  if (info.menuItemId === 'open-reader-view' || info.menuItemId === 'open-reader-view-speak') {
+    if (!tab?.id) return;
+    extractAndOpenReader(tab.id, tab.url, tab.title, {
+      startSpeaking: info.menuItemId === 'open-reader-view-speak',
+    }).catch((err) => console.warn('AutoScroll Reader: reader view from menu failed:', err));
+    return;
+  }
   if (info.menuItemId === 'open-with-autoscroll-viewer') {
     const targetUrl = (info.linkUrl || info.pageUrl) ?? tab?.url;
     if (!targetUrl) return;

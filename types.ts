@@ -123,3 +123,9 @@ export interface ExtractedArticle {
 }
 
 export const ARTICLE_KEY = 'autoscroll_article';
+
+/**
+ * One-shot intent flag: the Reader reads it on load and clears it, so a
+ * "open and start reading" launch never makes a later manual open talk on its own.
+ */
+export const AUTOSTART_KEY = 'autoscroll_autostart';

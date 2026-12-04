@@ -6,6 +6,15 @@ versioning is [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+- **Reader View and read-aloud from the page context menu.** Right-clicking any page now
+  offers "Open in Reader View" and "Open in Reader View and read aloud", next to the
+  existing PDF viewer entry. The second one starts narration on the sentence crossing the
+  reading guide, so it continues from the saved position or the anchored paragraph rather
+  than the first word. A one-shot storage flag carries the intent, so a later manual open
+  stays silent; if the browser's autoplay policy suppresses the automatic start, the
+  Reader says to press 🔊 Oku (or `L`) instead of failing quietly.
+
 ### Changed
 - **Popup is now tabbed.** The 288px popup stacked ten control blocks into ~920px, so every
   open meant scrolling past the controls you wanted (and past Start/Stop). It is now four
